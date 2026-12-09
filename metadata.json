@@ -1,0 +1,6 @@
+{
+  "name": "CivicLens 360",
+  "description": "Citizen-powered urban road hazard intelligence and emergency-aware route decision support platform.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
