@@ -107,7 +107,7 @@ export const RoutePlannerPage: React.FC<RoutePlannerPageProps> = ({
       await logEmergencyRouteQuery(result.query);
       onRoutesCalculated(result);
     } catch {
-      setErrorMsg('Unable to compute simulated routes. Please verify inputs and try again.');
+      setErrorMsg('Could not calculate routes. Check the locations and your connection, then try again.');
     } finally {
       setLoadingRoutes(false);
     }
@@ -119,8 +119,8 @@ export const RoutePlannerPage: React.FC<RoutePlannerPageProps> = ({
       <div className="bg-[#162338] border border-amber-500/30 rounded-xl p-4 flex items-start gap-3">
         <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
         <div className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-          <strong className="text-white">Simulated Decision Support Only:</strong>{' '}
-          CivicLens 360 is a prototype decision-support platform. It is not an official emergency service or ambulance dispatch system. Route recommendations are based on available hazard information and are not guarantees of the fastest or safest journey.
+          <strong className="text-white">Decision Support Only:</strong>{' '}
+          NagarNetraAI is a prototype decision-support platform. It is not an official emergency service or ambulance dispatch system. Route recommendations are based on available hazard information and are not guarantees of the fastest or safest journey.
         </div>
       </div>
 
@@ -132,14 +132,14 @@ export const RoutePlannerPage: React.FC<RoutePlannerPageProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/[0.08]">
           <div>
             <p className="text-xs text-teal-400 font-medium mb-1">
-              Simulated Demo Route Scoring · Uses Verified Active Hazards
+              Road routing via OSRM · Scored against verified active hazards
             </p>
             <h2 className="text-xl font-bold text-white">Plan Hazard-Aware Emergency Route</h2>
           </div>
           <Compass className="w-6 h-6 text-[#3B82F6] hidden sm:block" />
         </div>
 
-        {/* Demo Corridor Presets */}
+        {/* Location Presets */}
         <div>
           <span className="block text-xs font-medium text-slate-300 mb-2">
             Demonstration Corridors (Demo Data)

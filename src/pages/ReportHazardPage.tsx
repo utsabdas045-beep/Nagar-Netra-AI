@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import { categoryLabel } from '../utils/formatters';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -12,7 +13,9 @@ import { LeafletHazardMap } from '../components/LeafletHazardMap';
 import { SafeImage } from '../components/SafeImage';
 import { DEMO_DISTRICT_CENTER, DEMO_IMAGES } from '../data/demoHazards';
 import { createReport } from '../services/civicLensApi';
-import { detectHazards, detectorCategoryLabel } from '../services/detector';
+import { API_CONFIG } from '../services/apiConfig';
+import { compressImage, blobToDataUrl } from '../utils/image';
+import { getDetectorHealth, type DetectorHealth, detectHazards, detectorCategoryLabel, DETECTOR_TO_REPORT } from '../services/detector';
 import type { DetectorResponse } from '../services/detector';
 import { HazardCategory, HazardReport, PageId } from '../types/hazard';
 
@@ -27,14 +30,16 @@ const CATEGORY_OPTIONS: HazardCategory[] = [
   'Pothole',
   'Waterlogging',
   'Road damage',
-  'Construction',
+  'Broken Streetlight',
+  'Broken Traffic Signal',
+  'Road obstruction',
   'Other',
 ];
 
 const SAMPLE_PHOTOS: { label: string; url: string; category: HazardCategory }[] = [
   { label: 'Pothole Sample', url: DEMO_IMAGES.pothole, category: 'Pothole' },
   { label: 'Waterlogging Sample', url: DEMO_IMAGES.waterlogging, category: 'Waterlogging' },
-  { label: 'Construction Sample', url: DEMO_IMAGES.construction, category: 'Construction' },
+  { label: 'Road obstruction Sample', url: DEMO_IMAGES.construction, category: 'Road obstruction' },
   { label: 'Road Damage Sample', url: DEMO_IMAGES.roadDamage, category: 'Road damage' },
 ];
 
@@ -56,6 +61,12 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
   const [detectionStatus, setDetectionStatus] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
   const [detectionError, setDetectionError] = useState('');
   const detectionRequestId = useRef(0);
+  const [detectorHealth, setDetectorHealth] = useState<DetectorHealth | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void getDetectorHealth().then((h) => alive && setDetectorHealth(h));
+    return () => { alive = false; };
+  }, []);
   const [gpsStatus, setGpsStatus] = useState<string>('');
   const [gpsLoading, setGpsLoading] = useState(false);
 
@@ -71,6 +82,7 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
     try {
       const result = await detectHazards(file, filename);
       if (requestId === detectionRequestId.current) {
+        if (result.suggestion) setCategory(DETECTOR_TO_REPORT[result.suggestion.category]);
         setDetectionResult(result);
         setDetectionStatus('ready');
       }
@@ -96,28 +108,28 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
       setUploadError('Unsupported file format. Please upload a JPG, PNG, or WEBP photograph.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 25 * 1024 * 1024) {
       detectionRequestId.current += 1;
       setImageUrl('');
       setDetectionResult(null);
       setDetectionStatus('idle');
-      setUploadError('Image exceeds 5 MB limit. Please select a smaller road photograph.');
+      setUploadError('Image exceeds 25 MB. Please select a smaller road photograph.');
       return;
     }
 
     setImageUrl('');
-    void runDetection(file, file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
+    void (async () => {
+      // Downscale first: phone photos are large, and the server and detector only need ~1600 px.
+      const photo = await compressImage(file);
+      void runDetection(photo, file.name.replace(/\.[^.]+$/, '') + '.jpg');
+      try {
+        setImageUrl(await blobToDataUrl(photo));
         setFormErrors((prev) => ({ ...prev, image: '' }));
+      } catch {
+        setUploadError('Unable to read the selected image file. Please try again.');
       }
-    };
-    reader.onerror = () => {
-      setUploadError('Unable to read the selected image file. Please try again.');
-    };
-    reader.readAsDataURL(file);
+    })();
+    e.target.value = '';
   };
 
   const handleSamplePhoto = async (sample: (typeof SAMPLE_PHOTOS)[number]) => {
@@ -213,8 +225,8 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
       });
       await onReportCreated(created);
       setSubmittedReport(created);
-    } catch {
-      setFormErrors({ submit: 'Could not save hazard report. Please try again.' });
+    } catch (error) {
+      setFormErrors({ submit: error instanceof Error ? error.message : 'Could not save hazard report. Please try again.' });
     } finally {
       setSubmitting(false);
     }
@@ -243,7 +255,7 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
           </div>
           <div>
             <div className="text-xs font-medium text-emerald-400 mb-1">
-              Submission Recorded · Local Demo Storage
+              {API_CONFIG.useMockService ? 'Submission Recorded · Local Demo Storage' : 'Submission Recorded · Saved to server'}
             </div>
             <h2 className="text-2xl font-bold text-white">
               Hazard Report Submitted Successfully
@@ -320,7 +332,7 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
       >
         <div>
           <p className="text-xs text-teal-400 font-medium mb-1">
-            Citizen Hazard Intake · Initial status: Pending Review
+            Citizen Hazard Intake · Initial status: Pending
           </p>
           <h2 className="text-lg font-bold text-white">Submit a Roadway Hazard</h2>
         </div>
@@ -336,7 +348,7 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
               <span className="text-xs font-medium text-slate-200">
                 Click to upload JPG, PNG, or WEBP
               </span>
-              <span className="text-[11px] text-slate-400 mt-1">Maximum file size 5 MB</span>
+              <span className="text-[11px] text-slate-400 mt-1">Up to 25 MB; resized automatically</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -396,7 +408,7 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
             >
               {CATEGORY_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {categoryLabel(opt)}
                 </option>
               ))}
             </select>
@@ -436,6 +448,11 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
           {formErrors.description && (
             <p className="text-xs text-red-400 mt-1">{formErrors.description}</p>
           )}
+          {detectorHealth && detectorHealth.status !== 'ready' && detectionStatus === 'idle' && (
+            <p className="mt-2 text-xs text-amber-300">
+              AI suggestions are off ({detectorHealth.status === 'weights_missing' ? 'no trained model installed' : detectorHealth.status === 'offline' ? 'detector service not running' : 'detector error'}). Choose the category yourself; the report still goes to human review.
+            </p>
+          )}
           {detectionStatus === 'loading' && (
             <div className="mt-2 flex items-center gap-2 text-xs text-sky-300 bg-[#0B1220] border border-sky-500/25 rounded-lg px-3 py-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -451,7 +468,7 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
                 {detectionResult.suggestion.severity
                   ? ` · ${detectionResult.suggestion.severity} severity hint`
                   : ''}
-                . Human review required
+                . AI-Generated Suggestion — Requires Moderator Verification. Waterlogging and obstructions are not detected by this model
                 {detectionResult.suggestion.low_confidence ? ' (low confidence)' : ''}.
               </span>
             </div>
@@ -545,7 +562,7 @@ export const ReportHazardPage: React.FC<ReportHazardPageProps> = ({
 
         <div className="pt-2 flex items-center justify-between gap-4 border-t border-white/[0.08]">
           <span className="text-xs text-slate-400">
-            Status on submission: <strong className="text-amber-400">Pending Review</strong>
+            Status on submission: <strong className="text-amber-400">Pending</strong>
           </span>
           <button
             type="submit"

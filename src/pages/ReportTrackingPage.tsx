@@ -1,3 +1,5 @@
+import { DATA_LABEL } from '../services/apiConfig';
+import SlaPanel from '../components/SlaPanel';
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -23,7 +25,7 @@ interface ReportTrackingPageProps {
 }
 
 const TIMELINE_STEPS: ReportStatus[] = [
-  'Pending Review',
+  'Pending',
   'Verified',
   'Assigned',
   'In Progress',
@@ -86,7 +88,7 @@ export const ReportTrackingPage: React.FC<ReportTrackingPageProps> = ({
       >
         <div>
           <p className="text-xs text-teal-400 font-medium mb-1">
-            Citizen Transparency Portal · Demo Data Tracking
+            Citizen Transparency Portal · {DATA_LABEL} Tracking
           </p>
           <h2 className="text-lg font-bold text-white">Track Hazard Report Progress</h2>
         </div>
@@ -293,6 +295,8 @@ export const ReportTrackingPage: React.FC<ReportTrackingPageProps> = ({
               </div>
             </div>
           </div>
+
+          <SlaPanel report={activeReport} />
 
           {/* Status History Log */}
           <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-6">

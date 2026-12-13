@@ -3,7 +3,9 @@ export type DetectorCategory =
   | 'garbage'
   | 'streetlight'
   | 'road_damage'
-  | 'traffic_light';
+  | 'traffic_light'
+  | 'road_obstruction'
+  | 'waterlogging';
 
 export interface DetectorSuggestion {
   category: DetectorCategory;
@@ -37,9 +39,22 @@ export function detectorCategoryLabel(category: DetectorCategory): string {
     streetlight: 'Broken streetlight',
     road_damage: 'Crack / road damage',
     traffic_light: 'Broken traffic light',
+    road_obstruction: 'Road obstruction',
+    waterlogging: 'Waterlogging',
   };
   return labels[category];
 }
+
+// Shared model-class to report-category mapping. 'garbage' has no road category, so it maps to Other.
+export const DETECTOR_TO_REPORT = {
+  pothole: 'Pothole',
+  road_damage: 'Road damage',
+  streetlight: 'Broken Streetlight',
+  traffic_light: 'Broken Traffic Signal',
+  garbage: 'Other',
+  road_obstruction: 'Road obstruction',
+  waterlogging: 'Waterlogging',
+} as const;
 
 export async function detectHazards(file: Blob, filename = 'report.jpg'): Promise<DetectorResponse> {
   const form = new FormData();
@@ -71,4 +86,23 @@ export async function detectHazards(file: Blob, filename = 'report.jpg'): Promis
   }
 
   return body as DetectorResponse;
+}
+
+export interface DetectorHealth {
+  status: 'weights_missing' | 'ready' | 'error' | 'offline';
+  detail: string;
+  classes: string[];
+  metrics?: Record<string, number> | null;
+}
+
+/** Cheap check so the UI can say up front whether AI suggestions will work. */
+export async function getDetectorHealth(): Promise<DetectorHealth> {
+  try {
+    const res = await fetch(`${DETECTOR_URL}/health`, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = await res.json();
+    return { status: body.status, detail: body.detail ?? '', classes: body.classes ?? [], metrics: body.metrics ?? null };
+  } catch (error) {
+    return { status: 'offline', detail: error instanceof Error ? error.message : 'unreachable', classes: [] };
+  }
 }

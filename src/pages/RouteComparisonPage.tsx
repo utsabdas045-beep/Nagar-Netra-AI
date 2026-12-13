@@ -26,7 +26,8 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
 }) => {
   const [recalculating, setRecalculating] = useState(false);
 
-  const [routeA, routeB] = result.routes;
+  const [routeA, routeB = routeA] = result.routes;
+  const single = result.routes.length === 1;
   const activeVerifiedHazards = allHazards.filter((h) =>
     ['Verified', 'Assigned', 'In Progress'].includes(h.status)
   );
@@ -49,7 +50,7 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
       <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-teal-400 font-medium mb-1">
-            <span>Simulated Demo Route Comparison</span>
+            <span>{result.simulated ? 'SIMULATED route comparison (not real roads)' : 'Live road route comparison (OSRM)'}</span>
             <span aria-hidden="true">·</span>
             <span className="text-slate-400">{result.query.emergencyType}</span>
             <span aria-hidden="true">·</span>
@@ -86,7 +87,7 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
       <div className="space-y-3">
         <LeafletHazardMap
           hazards={activeVerifiedHazards}
-          routes={[routeA, routeB]}
+          routes={result.routes}
           origin={{ name: result.query.originName, coords: result.query.originCoords }}
           destination={{
             name: result.query.destinationName,
@@ -97,17 +98,15 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
 
         <div className="bg-[#162338] border border-white/[0.08] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex flex-wrap items-center gap-5">
-            <span className="inline-flex items-center gap-2 text-slate-200">
-              <span className="w-5 h-1 rounded bg-[#3B82F6] inline-block" />
-              <span>Route A ({routeA.corridorName.split('·')[1]?.trim() || 'Primary'})</span>
-            </span>
-            <span className="inline-flex items-center gap-2 text-slate-200">
-              <span className="w-5 h-1 rounded bg-[#14B8A6] inline-block" />
-              <span>Route B ({routeB.corridorName.split('·')[1]?.trim() || 'Bypass'})</span>
-            </span>
+            {result.routes.map((r) => (
+              <span key={r.id} className="inline-flex items-center gap-2 text-slate-200">
+                <span className="w-5 h-1 rounded inline-block" style={{ backgroundColor: r.color }} />
+                <span>{r.label} · {r.corridorName}</span>
+              </span>
+            ))}
           </div>
           <div className="text-slate-400">
-            Showing {activeVerifiedHazards.length} verified active hazard(s) from Demo Data
+            Showing {activeVerifiedHazards.length} verified active hazard(s)
           </div>
         </div>
       </div>
@@ -117,7 +116,7 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
         <CheckCircle2 className="w-5 h-5 text-teal-400 shrink-0 mt-0.5" />
         <div>
           <div className="text-xs font-semibold text-teal-400 mb-1">
-            Simulated Decision-Support Recommendation
+            {result.simulated ? 'Simulated recommendation' : 'Decision-support recommendation'}
           </div>
           <p className="text-sm text-white leading-relaxed">{result.explanation}</p>
         </div>
@@ -125,7 +124,7 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
 
       {/* Route Comparison Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {[routeA, routeB].map((route) => (
+        {result.routes.map((route) => (
           <div
             key={route.id}
             className={`bg-[#162338] rounded-xl p-6 border ${
@@ -180,7 +179,7 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
 
             <div className="grid grid-cols-3 gap-4 py-4 text-xs">
               <div>
-                <div className="text-slate-400">Simulated Risk Score</div>
+                <div className="text-slate-400">Hazard Risk Score</div>
                 <div className="font-mono font-semibold text-white mt-0.5">
                   {route.riskScore} / 100
                 </div>
@@ -214,7 +213,7 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
               </div>
               {route.verifiedHazardsOnRoute.length === 0 ? (
                 <p className="text-xs text-slate-400">
-                  0 verified hazards currently recorded along this corridor in Demo Data. Standard road caution still applies.
+                  0 verified hazards currently recorded along this route. Standard road caution still applies.
                 </p>
               ) : (
                 <ul className="space-y-2">
@@ -243,7 +242,8 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-[#162338] border border-white/[0.08] rounded-xl p-5">
           <h3 className="text-sm font-semibold text-white mb-4">Corridor Delta Comparison</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          {single && <p className="text-xs text-slate-400">Only one route was returned, so there is nothing to compare.</p>}
+          <div className={single ? 'hidden' : "grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs"}>
             <div className="bg-[#0B1220] border border-white/[0.06] rounded-lg p-3.5">
               <div className="flex items-center gap-1.5 text-slate-400 mb-1">
                 <Clock className="w-3.5 h-3.5 text-[#3B82F6]" />
@@ -290,7 +290,7 @@ export const RouteComparisonPage: React.FC<RouteComparisonPageProps> = ({
           <div className="text-xs text-slate-300 leading-relaxed space-y-1.5">
             <div className="font-semibold text-white">Responsible Use &amp; Limitations</div>
             <p>
-              CivicLens 360 is a prototype decision-support platform. It is not an official emergency service or ambulance dispatch system. Route recommendations are based on available hazard information and are not guarantees of the fastest or safest journey.
+              NagarNetraAI is a prototype decision-support platform. It is not an official emergency service or ambulance dispatch system. Route recommendations are based on available hazard information and are not guarantees of the fastest or safest journey.
             </p>
           </div>
         </div>

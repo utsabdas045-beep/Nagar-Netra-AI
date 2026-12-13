@@ -137,7 +137,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-06T08:15:00Z',
         actor: 'Citizen Submission',
         note: 'Photo uploaded with GPS coordinates.',
@@ -172,7 +172,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-05T16:40:00Z',
         actor: 'Citizen Submission',
         note: 'Submitted with street-level photograph.',
@@ -187,7 +187,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
   },
   {
     id: 'CL-1044',
-    category: 'Construction',
+    category: 'Road obstruction',
     severity: 'High',
     status: 'In Progress',
     source: 'Admin Verified',
@@ -201,13 +201,13 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     reportedAt: '2026-12-04T10:12:00Z',
     updatedAt: '2026-12-06T11:20:00Z',
     reporterName: 'D. Okafor',
-    aiSuggestedCategory: 'Construction',
+    aiSuggestedCategory: 'Road obstruction',
     aiConfidence: 92,
     adminNotes: 'Active municipal utility permit #UT-882. Expect lane bottleneck through Friday.',
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-04T10:12:00Z',
         actor: 'Citizen Submission',
         note: 'Initial lane blockage report.',
@@ -236,7 +236,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     id: 'CL-1045',
     category: 'Road damage',
     severity: 'Critical',
-    status: 'Pending Review',
+    status: 'Pending',
     source: 'AI-Suggested',
     description:
       'Fractured asphalt surrounding a sunken utility manhole cover near 8th & Mission. Heavy buses swerving into adjacent lane.',
@@ -254,7 +254,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-06T22:10:00Z',
         actor: 'Citizen Submission',
         note: 'AI vision pre-classified as Road damage (91% confidence).',
@@ -283,7 +283,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-03T14:25:00Z',
         actor: 'Citizen Submission',
         note: 'Reported near bus bay.',
@@ -306,7 +306,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     id: 'CL-1046',
     category: 'Waterlogging',
     severity: 'High',
-    status: 'Pending Review',
+    status: 'Pending',
     source: 'Citizen Report',
     description:
       'Clogged catch basin causing wide sheet flooding across crosswalk and right turn pocket at Beale & Howard.',
@@ -324,7 +324,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-06T23:05:00Z',
         actor: 'Citizen Submission',
         note: 'Submitted via mobile report form.',
@@ -353,7 +353,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-02T11:50:00Z',
         actor: 'Citizen Submission',
         note: 'Uploaded photo and GPS pin.',
@@ -368,7 +368,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
   },
   {
     id: 'CL-1035',
-    category: 'Construction',
+    category: 'Road obstruction',
     severity: 'Medium',
     status: 'Resolved',
     source: 'Admin Verified',
@@ -382,13 +382,13 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     reportedAt: '2026-12-01T09:00:00Z',
     updatedAt: '2026-12-05T17:45:00Z',
     reporterName: 'J. Brooks',
-    aiSuggestedCategory: 'Construction',
+    aiSuggestedCategory: 'Road obstruction',
     aiConfidence: 90,
     adminNotes: 'Contractor completed resurfacing and cleared traffic cones.',
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-01T09:00:00Z',
         actor: 'Citizen Submission',
         note: 'Reported loose steel plate.',
@@ -417,7 +417,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     id: 'CL-1047',
     category: 'Other',
     severity: 'Low',
-    status: 'Pending Review',
+    status: 'Pending',
     source: 'AI-Suggested',
     description:
       'Faded lane markings and knocked-down reflective bollard at Van Ness & Geary merge.',
@@ -429,13 +429,13 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     reportedAt: '2026-12-06T19:30:00Z',
     updatedAt: '2026-12-06T19:30:00Z',
     reporterName: 'E. Sato',
-    aiSuggestedCategory: 'Construction',
+    aiSuggestedCategory: 'Road obstruction',
     aiConfidence: 64,
-    adminNotes: 'AI suggested Construction due to orange bollard; needs human review.',
+    adminNotes: 'AI suggested Road obstruction due to orange bollard; needs human review.',
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-06T19:30:00Z',
         actor: 'Citizen Submission',
         note: 'Submitted under Other category.',
@@ -464,7 +464,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-11-30T13:10:00Z',
         actor: 'Citizen Submission',
         note: 'Submitted photo.',
@@ -505,7 +505,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-05T18:10:00Z',
         actor: 'Citizen Submission',
         note: 'New report submitted.',
@@ -540,7 +540,7 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-04T06:50:00Z',
         actor: 'Citizen Submission',
         note: 'Submitted early morning photo.',
@@ -555,9 +555,9 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
   },
   {
     id: 'CL-1048',
-    category: 'Construction',
+    category: 'Road obstruction',
     severity: 'High',
-    status: 'Pending Review',
+    status: 'Pending',
     source: 'AI-Suggested',
     description:
       'Unmarked crane staging barricades extending into northbound lane on 3rd St near Howard.',
@@ -569,13 +569,13 @@ export const INITIAL_DEMO_HAZARDS: HazardReport[] = [
     reportedAt: '2026-12-06T23:40:00Z',
     updatedAt: '2026-12-06T23:40:00Z',
     reporterName: 'C. Morales',
-    aiSuggestedCategory: 'Construction',
+    aiSuggestedCategory: 'Road obstruction',
     aiConfidence: 93,
     adminNotes: 'Awaiting permit verification by Operations.',
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: '2026-12-06T23:40:00Z',
         actor: 'Citizen Submission',
         note: 'AI vision detected barriers & lane cones.',

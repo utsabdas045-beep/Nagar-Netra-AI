@@ -10,15 +10,17 @@ export type PageId =
 
 export type HazardCategory =
   | 'Pothole'
+  | 'Broken Streetlight'
+  | 'Broken Traffic Signal'
   | 'Waterlogging'
   | 'Road damage'
-  | 'Construction'
+  | 'Road obstruction'
   | 'Other';
 
 export type HazardSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
 
 export type ReportStatus =
-  | 'Pending Review'
+  | 'Pending'
   | 'Verified'
   | 'Assigned'
   | 'In Progress'
@@ -63,6 +65,12 @@ export interface HazardReport {
   adminNotes: string;
   statusHistory: StatusHistoryEntry[];
   isDemoData: boolean;
+  slaDeadline?: string;
+  overdue?: boolean;
+  escalated?: boolean;
+  duplicateOf?: string;
+  repairImageUrl?: string;
+  repairVerified?: boolean;
 }
 
 export interface AdminActivityEntry {
@@ -75,7 +83,7 @@ export interface AdminActivityEntry {
 }
 
 export interface RouteCandidate {
-  id: 'route-a' | 'route-b';
+  id: string;
   label: string;
   corridorName: string;
   color: string;
@@ -101,7 +109,8 @@ export interface RoutePlannerQuery {
 
 export interface RouteRecommendationResult {
   query: RoutePlannerQuery;
-  routes: [RouteCandidate, RouteCandidate];
+  routes: RouteCandidate[];
+  simulated: boolean;
   explanation: string;
   dataFreshness: string;
   activeVerifiedHazardCount: number;
@@ -116,6 +125,8 @@ export interface DashboardSummary {
   inProgressReports: number;
   highRiskLocations: number;
   monitoredCorridors: number;
+  averageResolutionHours?: number | null;
+  slaCompliancePercent?: number | null;
   categoryBreakdown: Record<HazardCategory, number>;
   severityBreakdown: Record<HazardSeverity, number>;
   weeklyTrend: { day: string; submitted: number; verified: number }[];

@@ -1,3 +1,4 @@
+import { DATA_LABEL } from '../services/apiConfig';
 import React from 'react';
 import { ArrowRight, Clock, MapPin } from 'lucide-react';
 import {
@@ -37,10 +38,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs text-teal-400 font-medium mb-1">
-            Demo Data · Updates live as reports are added or verified
+            {DATA_LABEL} · Updates live as reports are added or verified
           </p>
           <p className="text-sm text-slate-300">
-            Citywide hazard overview across {summary.monitoredCorridors} monitored urban corridors.
+            Citywide hazard overview across {summary.monitoredCorridors} reported locations.{summary.slaCompliancePercent != null && ` SLA compliance ${summary.slaCompliancePercent}% · average resolution ${summary.averageResolutionHours} h.`}
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
@@ -68,7 +69,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <div className="text-2xl font-bold font-mono tabular-nums text-white">
             {summary.totalReports}
           </div>
-          <div className="text-xs text-slate-400 mt-1">Demo Data</div>
+          <div className="text-xs text-slate-400 mt-1">{DATA_LABEL}</div>
         </div>
 
         <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-5">
@@ -109,7 +110,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-white">Hazard Category Distribution</h2>
-            <span className="text-xs text-slate-400">Demo Data</span>
+            <span className="text-xs text-slate-400">{DATA_LABEL}</span>
           </div>
           <CategoryDistributionChart breakdown={summary.categoryBreakdown} />
         </div>
@@ -160,7 +161,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="lg:col-span-5 bg-[#162338] border border-white/[0.08] rounded-xl p-5 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-white">Recent Activity Feed</h2>
-            <span className="text-xs text-slate-400">Demo Log</span>
+            <span className="text-xs text-slate-400">Activity Log</span>
           </div>
           <div className="divide-y divide-white/[0.06] flex-1 overflow-y-auto max-h-[310px]">
             {activity.slice(0, 6).map((item) => (

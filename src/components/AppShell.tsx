@@ -1,3 +1,4 @@
+import { DATA_LABEL } from '../services/apiConfig';
 import React, { useState } from 'react';
 import {
   Activity,
@@ -76,7 +77,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={() => handleNav('landing')}
               className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
             >
-              CivicLens 360
+              NagarNetraAI
             </button>
 
             <nav
@@ -178,7 +179,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             className="text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2.5"
           >
             <Activity className="w-5 h-5 text-[#3B82F6]" />
-            <span>CivicLens 360</span>
+            <span>NagarNetraAI</span>
           </button>
         </div>
 
@@ -230,7 +231,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <span>Prototype Decision Support</span>
           </div>
           <p className="leading-relaxed text-slate-400">
-            Simulated demo data active. Not an official dispatch system.
+            {DATA_LABEL}. Not an official dispatch system.
           </p>
         </div>
       </aside>
@@ -246,7 +247,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="h-16 px-5 flex items-center justify-between border-b border-white/[0.08]">
               <span className="text-base font-bold text-white flex items-center gap-2">
                 <Activity className="w-5 h-5 text-[#3B82F6]" />
-                CivicLens 360
+                NagarNetraAI
               </span>
               <button
                 type="button"
@@ -323,7 +324,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <div className="flex items-center gap-3 shrink-0">
             <span className="hidden md:inline text-xs text-slate-400 font-mono">
-              Demo Data Active
+              {DATA_LABEL}
             </span>
             <button
               type="button"
@@ -342,7 +343,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <footer className="border-t border-white/[0.08] px-4 sm:px-6 lg:px-8 py-4 text-xs text-slate-400">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <p>
-              CivicLens 360 is a prototype decision-support platform and is not an official emergency dispatch service.
+              NagarNetraAI is a prototype decision-support platform and is not an official emergency dispatch service.
             </p>
             <button
               type="button"

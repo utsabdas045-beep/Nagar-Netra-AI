@@ -1,4 +1,4 @@
-"""CivicLens 360 - hazard detector service.
+"""NagarNetraAI - hazard detector service.
 
 Serves the YOLOv8 model trained in CivicLens_360_Model_v2.ipynb.
 The model only SUGGESTS a category. It never verifies a report or blocks a road.
@@ -6,7 +6,9 @@ The model only SUGGESTS a category. It never verifies a report or blocks a road.
 Run:  uvicorn app:app --host 0.0.0.0 --port 8001
 """
 import io
+import json
 import os
+from contextlib import asynccontextmanager
 import threading
 import time
 from pathlib import Path
@@ -25,14 +27,28 @@ ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 # Trained model class name -> stable category id exposed to the web app.
 CORE_CLASSES = {
     "POTHOLES": "pothole",
+    "POTHOLE": "pothole",
     "GARBAGE": "garbage",
     "BAD_STREETLIGHT": "streetlight",
     "CRACK-DAMAGE-HOLE": "road_damage",
     "STREET LIGHT BROKEN": "streetlight",
     "TRAFFIC LIGHT BROKEN": "traffic_light",
+    "BROKEN TRAFFIC SIGNAL": "traffic_light",
+    "BROKEN TRAFFIC LIGHT": "traffic_light",
+    "ROAD OBSTRUCTION": "road_obstruction",
+    "ROAD OBSTRUCTIONS": "road_obstruction",
+    "CONSTRUCTION": "road_obstruction",
+    "WATERLOGGING": "waterlogging",
+    "WATER LOGGING": "waterlogging",
 }
 
-app = FastAPI(title="CivicLens 360 detector")
+@asynccontextmanager
+async def lifespan(_app):
+    load_model()
+    yield
+
+
+app = FastAPI(title="NagarNetraAI detector", lifespan=lifespan)
 allowed_origins = [
     origin.strip()
     for origin in os.getenv(
@@ -70,9 +86,13 @@ def load_model():
         _state.update(status="error", detail=str(exc))
 
 
-@app.on_event("startup")
-def _startup():
-    load_model()
+def _read_metrics():
+    """Measured metrics written by train.py next to the weights. None when the model was never evaluated here."""
+    path = MODEL_PATH.with_name("metrics.json")
+    try:
+        return json.loads(path.read_text()) if path.is_file() else None
+    except (OSError, ValueError):
+        return None
 
 
 @app.get("/health")
@@ -84,6 +104,7 @@ def health():
         "classes": [_state["names"][i] for i in _state["core_ids"]],
         "conf": CONF,
         "imgsz": IMGSZ,
+        "metrics": _read_metrics(),
     }
 
 

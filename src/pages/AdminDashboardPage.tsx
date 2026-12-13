@@ -1,3 +1,6 @@
+import { DATA_LABEL } from '../services/apiConfig';
+import SlaPanel from '../components/SlaPanel';
+import { API_CONFIG } from '../services/apiConfig';
 import React, { useMemo, useState } from 'react';
 import {
   Check,
@@ -45,7 +48,7 @@ interface AdminDashboardPageProps {
 
 const STATUS_TABS: (ReportStatus | 'All')[] = [
   'All',
-  'Pending Review',
+  'Pending',
   'Verified',
   'Assigned',
   'In Progress',
@@ -93,7 +96,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setToastMsg(
         `${report.id} updated to "${newStatus}". ${
           newStatus === 'Verified'
-            ? 'Eligible for simulated route risk scoring.'
+            ? 'Eligible for route risk scoring.'
             : newStatus === 'Resolved'
               ? 'Cleared from active route hazard penalties.'
               : ''
@@ -102,6 +105,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       if (viewingReport?.id === report.id) {
         setViewingReport(null);
       }
+    } catch (error) {
+      setToastMsg(error instanceof Error ? error.message : 'Update failed.');
     } finally {
       setBusyId(null);
     }
@@ -119,13 +124,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs text-teal-400 font-medium mb-1">
-            Operations Triage · Changes persist to localStorage &amp; update route scoring
+            Operations Triage · Admin sign-in is required to change a report
           </p>
           <p className="text-sm text-slate-300">
             Review citizen reports, validate AI classification hints, and manage active corridor incidents.
           </p>
         </div>
 
+        {API_CONFIG.useMockService && (
         <button
           type="button"
           onClick={async () => {
@@ -135,8 +141,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-200 bg-[#162338] hover:bg-[#1e2f4a] border border-white/15 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-          <span>Reset Demo Data</span>
+          <span>Reset {DATA_LABEL}</span>
         </button>
+        )}
       </div>
 
       {toastMsg && (
@@ -162,7 +169,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </div>
         </div>
         <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-4">
-          <div className="text-xs text-slate-400">Pending Review</div>
+          <div className="text-xs text-slate-400">Pending</div>
           <div className="text-2xl font-bold font-mono tabular-nums text-amber-400 mt-1">
             {summary.pendingReports}
           </div>
@@ -388,7 +395,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <div className="bg-[#162338] border border-white/15 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
               <div>
-                <div className="text-xs text-slate-400">Operations Inspection · Demo Data</div>
+                <div className="text-xs text-slate-400">Operations Inspection · {DATA_LABEL}</div>
                 <h3 className="text-lg font-bold font-mono text-white">{viewingReport.id}</h3>
               </div>
               <button
@@ -438,6 +445,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               </div>
 
               <div>
+                <SlaPanel report={viewingReport} />
                 <div className="text-xs font-medium text-slate-400 mb-1">Description</div>
                 <p className="text-sm text-slate-200 leading-relaxed">{viewingReport.description}</p>
               </div>

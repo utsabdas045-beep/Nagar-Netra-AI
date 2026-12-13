@@ -30,7 +30,7 @@ export function getStatusTextClass(status: ReportStatus): string {
   switch (status) {
     case 'Verified':
       return 'text-teal-400';
-    case 'Pending Review':
+    case 'Pending':
       return 'text-amber-400';
     case 'Assigned':
       return 'text-blue-400';
@@ -45,15 +45,27 @@ export function getStatusTextClass(status: ReportStatus): string {
   }
 }
 
+export function categoryLabel(category: HazardCategory | 'All'): string {
+  const names: Partial<Record<HazardCategory, string>> = {
+    Pothole: 'Potholes', 'Road damage': 'Road Cracks', 'Broken Streetlight': 'Broken Streetlights',
+    'Broken Traffic Signal': 'Broken Traffic Signals', 'Road obstruction': 'Road Obstructions', Other: 'Other Emergencies',
+  };
+  return category === 'All' ? category : (names[category] ?? category);
+}
+
 export function getCategoryIconLabel(category: HazardCategory): string {
   switch (category) {
+    case 'Broken Streetlight':
+      return 'Lighting';
+    case 'Broken Traffic Signal':
+      return 'Signal Fault';
     case 'Pothole':
       return 'Surface Cavity';
     case 'Waterlogging':
       return 'Drainage / Flood';
     case 'Road damage':
       return 'Structural Asphalt';
-    case 'Construction':
+    case 'Road obstruction':
       return 'Work Zone';
     case 'Other':
       return 'Roadway Issue';

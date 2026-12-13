@@ -1,3 +1,4 @@
+import { DATA_LABEL } from '../services/apiConfig';
 import React from 'react';
 import {
   AlertTriangle,
@@ -29,7 +30,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
               <div className="flex items-center gap-2 text-xs text-teal-400 font-medium mb-4">
                 <span>Urban Safety &amp; Emergency Intelligence</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-slate-400">Prototype Decision Support (Demo Data)</span>
+                <span className="text-slate-400">Prototype Decision Support ({DATA_LABEL})</span>
               </div>
 
               <h1
@@ -40,7 +41,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
               </h1>
 
               <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl mb-8">
-                CivicLens 360 transforms citizen-reported road hazards into actionable urban intelligence and hazard-aware route recommendations.
+                NagarNetraAI transforms citizen-reported road hazards into actionable urban intelligence and hazard-aware route recommendations.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 mb-6">
@@ -97,7 +98,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                       <div>
                         <p className="text-xs text-teal-400 font-medium mb-1">
-                          Downtown Metro Demo Corridor · OpenStreetMap GIS
+                          Downtown Metro · OpenStreetMap GIS
                         </p>
                         <p className="text-base font-semibold text-white">
                           Citizen Intake + Verified Corridor Risk Scoring
@@ -120,7 +121,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
           {/* Full-width 4-column KPI strip below hero split */}
           <div className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-5">
-              <div className="text-xs text-slate-400 mb-1">Reported Hazards · Demo Data</div>
+              <div className="text-xs text-slate-400 mb-1">Reported Hazards · {DATA_LABEL}</div>
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-white">
                 {summary.totalReports}
               </div>
@@ -130,7 +131,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
             </div>
 
             <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-5">
-              <div className="text-xs text-slate-400 mb-1">Verified Reports · Demo Data</div>
+              <div className="text-xs text-slate-400 mb-1">Verified Reports · {DATA_LABEL}</div>
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-teal-400">
                 {summary.verifiedReports}
               </div>
@@ -140,7 +141,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
             </div>
 
             <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-5">
-              <div className="text-xs text-slate-400 mb-1">Monitored Areas · Demo Data</div>
+              <div className="text-xs text-slate-400 mb-1">Monitored Areas · {DATA_LABEL}</div>
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#3B82F6]">
                 {summary.monitoredCorridors}
               </div>
@@ -150,7 +151,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
             </div>
 
             <div className="bg-[#162338] border border-white/[0.08] rounded-xl p-5">
-              <div className="text-xs text-slate-400 mb-1">High-Risk Locations · Demo Data</div>
+              <div className="text-xs text-slate-400 mb-1">High-Risk Locations · {DATA_LABEL}</div>
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-amber-400">
                 {summary.highRiskLocations}
               </div>
@@ -168,7 +169,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
           <div className="max-w-2xl mb-10">
             <p className="text-xs font-medium text-[#3B82F6] mb-2">Workflow Architecture</p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              How CivicLens 360 Works
+              How NagarNetraAI Works
             </h2>
           </div>
 
@@ -237,7 +238,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
                 onClick={() => onNavigate('planner')}
                 className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400 hover:text-amber-300 cursor-pointer"
               >
-                <span>Plan Demo Route</span>
+                <span>Plan Route</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -289,9 +290,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block">Construction</span>
+                  <span className="text-slate-400 block">Road obstruction</span>
                   <span className="text-base font-mono font-semibold text-white">
-                    {summary.categoryBreakdown.Construction}
+                    {summary.categoryBreakdown['Road obstruction']}
                   </span>
                 </div>
               </div>
@@ -307,7 +308,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
                   End-to-End Report Tracking
                 </h3>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Every citizen submission receives a unique tracking ID (such as CL-1042) with a full timestamped progression from Pending Review through Verification, Dispatch Assignment, and Resolution.
+                  Every citizen submission receives a unique tracking ID (such as CL-1042) with a full timestamped progression from Pending through Verification, Dispatch Assignment, and Resolution.
                 </p>
               </div>
               <button
@@ -332,7 +333,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
                 Bridging Public Road Observations with Safer Emergency Mobility
               </h2>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Built as a civic-technology hackathon prototype, CivicLens 360 explores how structured community reporting and human-verified GIS layers can help municipal crews prioritize street repairs while giving emergency route planners clearer visibility into roadway obstructions.
+                Built as a civic-technology hackathon prototype, NagarNetraAI explores how structured community reporting and human-verified GIS layers can help municipal crews prioritize street repairs while giving emergency route planners clearer visibility into roadway obstructions.
               </p>
             </div>
 
@@ -342,7 +343,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
                 <span>Responsible Use &amp; Safety Notice</span>
               </div>
               <p className="text-sm text-slate-300 leading-relaxed">
-                CivicLens 360 is a prototype decision-support platform. It is not an official emergency service or ambulance dispatch system. Route recommendations are based on available hazard information and are not guarantees of the fastest or safest journey.
+                NagarNetraAI is a prototype decision-support platform. It is not an official emergency service or ambulance dispatch system. Route recommendations are based on available hazard information and are not guarantees of the fastest or safest journey.
               </p>
             </div>
           </div>
@@ -353,9 +354,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ summary, onNavigate })
       <footer className="border-t border-white/[0.08] py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
           <div>
-            <span className="font-semibold text-white">CivicLens 360</span>
+            <span className="font-semibold text-white">NagarNetraAI</span>
             <span className="mx-2" aria-hidden="true">·</span>
-            <span>Urban Safety &amp; Emergency Intelligence Prototype (Demo Data)</span>
+            <span>Urban Safety &amp; Emergency Intelligence Prototype ({DATA_LABEL})</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <button type="button" onClick={() => onNavigate('dashboard')} className="hover:text-white cursor-pointer">

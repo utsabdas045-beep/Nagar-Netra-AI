@@ -140,8 +140,8 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#0B1220] text-slate-200 flex items-center justify-center p-6">
         <div className="text-center space-y-2">
-          <div className="text-lg font-bold text-white">CivicLens 360</div>
-          <div className="text-xs text-slate-400">Initializing Demo Intelligence Layer...</div>
+          <div className="text-lg font-bold text-white">NagarNetraAI</div>
+          <div className="text-xs text-slate-400">Loading NagarNetraAI services...</div>
         </div>
       </div>
     );

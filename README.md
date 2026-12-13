@@ -1,84 +1,51 @@
-# Nagar Netra AI (CivicLens 360)
+# NagarNetraAI
+Civic road-hazard reporting and hazard-aware routing. React/Vite frontend, FastAPI + SQLite backend (`backend/`), separate YOLO detector (`ml-service/`).
+Prototype only, not an emergency dispatch service. Known limitations are listed in `SETUP.md`.
 
-Nagar Netra AI is a civic road-hazard reporting prototype. Citizens can submit a hazard photo and map location, review reports on a map, and compare sample routes. An optional YOLO computer-vision service analyzes selected photos and offers a category and confidence suggestion for human review.
+## 1. Backend (port 5000)
+    cd backend && python -m venv .venv && . .venv/bin/activate
+    pip install -r requirements.txt
+    cp .env.example .env
+    set -a; . ./.env; set +a; uvicorn app.main:app --port 5000
+Windows: activate with `.venv\Scripts\activate` and run `uvicorn app.main:app --port 5000 --env-file .env` (needs `pip install python-dotenv`).
 
-> **Prototype notice:** Report records, review activity, and route calculations use browser `localStorage` and demo data by default. There is no persistent application backend or shared database in this project. The ML service is a separate inference API and does not store reports or images.
+**Admin account:** set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8+ characters) and `JWT_SECRET` in `backend/.env`. The account is created at startup if it does not exist; changing the password later does not update it. Citizens register from the sign-in box when submitting.
 
-## Features
+The database and tables are created automatically (`DATABASE_URL`, default `sqlite:///nagarnetra.db`). Optional: `WARDS_FILE`, `ESCALATION_WEBHOOK`, `PRIVACY_MODEL`.
 
-- Hazard-report form with photo upload, map pin, coordinates, and optional GPS location.
-- Sample incident map, report tracking, dashboard, and authority review screens.
-- Demo route comparison based on verified sample hazards.
-- Optional image inference through the FastAPI YOLO detector.
-- AI output remains advisory: submitted reports stay **Pending Review** until a person reviews them.
+## 2. Frontend (port 3000)
+    cp .env.example .env
+    npm ci && npm run dev
+| Variable | Purpose |
+|---|---|
+| `VITE_API_BASE_URL` | Backend URL, default `http://localhost:5000` |
+| `VITE_DETECTOR_URL` | Detector URL, default `http://localhost:8001` |
+| `VITE_OSRM_URL` | Routing server, default `https://router.project-osrm.org` |
+| `VITE_DEMO_MODE` | `true` for demo mode |
 
-## Requirements
+For other devices, use your LAN IP in these URLs and in `PUBLIC_URL`, `CORS_ORIGINS` and `DETECTOR_CORS_ORIGINS`.
 
-- Node.js 20.19+ (or 22.12+) and npm.
-- Python 3.10+ for the detector service.
-- A compatible, hazard-trained YOLO checkpoint for live detection. The checkpoint is not included in this repository.
+## 3. Detector (port 8001)
+    cd ml-service && pip install -r requirements.txt && uvicorn app:app --port 8001
+`GET /health` reports `weights_missing`, `ready` or `error`. Reporting works without the detector.
 
-## Run the web app
+## 4. Training and best.pt
+**Status: no trained weights are included.** This workspace does not contain a dataset or verified trained checkpoint, so no model was trained and no accuracy figures exist. Until `ml-service/weights/best.pt` is present, `/health` reports `weights_missing`, the report form says AI suggestions are off, and reporting works normally.
 
-From the repository root:
+To train (GPU required: Colab, Kaggle or a GPU server), export a YOLOv8 dataset (e.g. from Roboflow) and run either:
 
-```powershell
-npm install
-npm run dev
-```
+    cd ml-service && python train.py --data /path/to/data.yaml        # CLI, refuses to run on CPU
+    # or open ml-service/train_eval.ipynb and run all cells
 
-Open the Vite URL shown in the terminal (by default `http://localhost:3000`).
+Both copy the checkpoint to `ml-service/weights/best.pt`. `train.py` also writes `weights/metrics.json` with measured precision/recall/mAP, which `/health` then reports. Restart the detector afterwards. The model only detects the classes in its dataset; waterlogging and road obstructions are not detected.
 
-Useful project commands:
+## 5. Routing
+Live mode requests OSRM alternatives; if the server returns fewer than 3, it also routes through via-points offset to either side and keeps only routes on genuinely different roads (all real OSRM routes). After 3 failed attempts, clearly labelled SIMULATED straight-line-style routes are shown. The public OSRM server is for light testing; self-host for real use.
 
-```powershell
-npm run lint
-npm run build
-npm run preview
-```
+## Demo vs live
+Live (default): data comes from the backend. Demo (`VITE_DEMO_MODE=true`): seeded sample records in the browser, labelled "Demo Data", not shared between devices.
 
-`npm run lint` runs the TypeScript compiler without emitting files.
-
-## Run the ML detector
-
-Place a **hazard-trained** checkpoint at `ml-service/weights/best.pt`. From the repository root, create and activate a Python environment, then install the detector requirements and start the API:
-
-```powershell
-cd ml-service
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app:app --host 0.0.0.0 --port 8001
-```
-
-Check `http://localhost:8001/health`. Its status should be `ready` when compatible weights are loaded. The API accepts image uploads at `POST /detect` using the multipart form field `file`.
-
-The detector recognizes these trained class names (case-insensitive):
-
-| Model class | Suggested category |
-| --- | --- |
-| `POTHOLES` | `pothole` |
-| `GARBAGE` | `garbage` |
-| `BAD_STREETLIGHT` or `street light broken` | `streetlight` |
-| `Crack-damage-hole` | `road_damage` |
-| `traffic light broken` | `traffic_light` |
-
-The supplied generic `yolov8n.pt` COCO checkpoint is not trained for these hazards and is not a substitute for `best.pt`. The Roboflow dataset metadata describes a three-class model (`Crack-damage-hole`, `street light broken`, and `traffic light broken`); it does not include trained weights.
-
-## Connect the web app to the detector
-
-Create `.env.local` in the repository root:
-
-```dotenv
-VITE_DETECTOR_URL=http://localhost:8001
-```
-
-Restart the Vite server after changing the environment file. The detector allows requests from `http://localhost:3000` and `http://127.0.0.1:3000` by default. For another frontend origin, set `DETECTOR_CORS_ORIGINS` in the ML service environment to a comma-separated list of allowed origins.
-
-When a photo is selected in the report form, the browser sends it directly to the detector. If the detector is unavailable or finds no supported hazard, the report can still be submitted with the citizen's chosen category. AI output is stored as a suggestion only; it does not verify a report or affect route decisions.
-
-Detector configuration is documented in [ml-service/README.md](ml-service/README.md).
-
-## Application API configuration
-
-The report and route services currently use demo/local-storage mode (`useMockService: true` in `src/services/apiConfig.ts`). Setting `VITE_API_BASE_URL` alone does not enable a production backend: API endpoints for persistent reports, image storage, authentication, and shared route data must be implemented before switching to live API mode.
+## Tests
+    cd backend && python test_api.py
+    cd ml-service && python test_health.py   # stub model: tests service logic, not model accuracy
+    npx tsc --noEmit && npm run build

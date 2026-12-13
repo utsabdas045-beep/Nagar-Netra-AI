@@ -18,7 +18,160 @@ import {
 } from '../types/hazard';
 import { API_CONFIG } from './apiConfig';
 import { detectorCategoryLabel } from './detector';
+import { compressImage } from '../utils/image';
 import type { DetectorSuggestion } from './detector';
+
+let token = sessionStorage.getItem('nn_token') ?? '';
+let activityCache: AdminActivityEntry[] = [];
+
+async function errorDetail(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.clone().json();
+    if (typeof body?.detail === 'string') return body.detail;
+    if (Array.isArray(body?.detail) && body.detail[0]?.msg) return `${fallback} (${body.detail[0].loc?.slice(-1)[0] ?? 'input'}: ${body.detail[0].msg})`;
+  } catch {
+    // not JSON
+  }
+  return `${fallback} (HTTP ${res.status})`;
+}
+
+async function api(path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`${API_CONFIG.baseUrl}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+  });
+}
+
+function askLogin(title = 'Administrator sign in', canRegister = false) {
+  return new Promise<{ email: string; password: string; register: boolean }>((resolve, reject) => {
+    const box = document.createElement('dialog');
+    box.style.cssText = 'margin:auto;padding:24px;border-radius:12px;border:1px solid #334155;background:#162338;color:#fff;width:min(90vw,320px)';
+    const field = 'display:block;width:100%;margin:8px 0;padding:8px;border-radius:6px;border:1px solid #475569;background:#0B1220';
+    box.innerHTML = `<form method="dialog"><b>${title}</b>
+      <input name="email" type="email" required placeholder="Email" autocomplete="username" style="${field}">
+      <input name="password" type="password" required placeholder="Password" autocomplete="current-password" minlength="8" style="${field}">
+      <button value="ok" style="margin-right:12px">Sign in</button>${canRegister ? '<button value="register" style="margin-right:12px">Create account</button>' : ''}<button value="cancel" formnovalidate>Cancel</button></form>`;
+    box.onclose = () => {
+      const value = (n: string) => box.querySelector<HTMLInputElement>(`[name=${n}]`)!.value;
+      if (box.returnValue === 'ok' || box.returnValue === 'register') resolve({ email: value('email'), password: value('password'), register: box.returnValue === 'register' });
+      else reject(new Error('Sign-in cancelled.'));
+      box.remove();
+    };
+    document.body.append(box);
+    box.showModal();
+  });
+}
+
+async function ensureUser(): Promise<void> {
+  if (token) return;
+  const { email, password, register } = await askLogin('Citizen sign in (password: 8+ characters)', true);
+  const res = await api(`/api/auth/${register ? 'register' : 'login'}`, { method: 'POST', body: JSON.stringify({ email, password }) });
+  if (!res.ok) throw new Error(await errorDetail(res, 'Sign-in failed.'));
+  token = (await res.json()).token;
+  sessionStorage.setItem('nn_token', token);
+}
+
+async function ensureAdmin(): Promise<void> {
+  if (token && (await api('/api/activity')).ok) return;
+  const { email, password } = await askLogin();
+  const res = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  if (!res.ok) throw new Error(await errorDetail(res, 'Administrator login failed.'));
+  token = (await res.json()).token;
+  sessionStorage.setItem('nn_token', token);
+}
+
+const toDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsDataURL(blob);
+  });
+
+const pickImage = () =>
+  new Promise<File>((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    input.onchange = () => (input.files?.[0] ? resolve(input.files[0]) : reject(new Error('No photo chosen.')));
+    input.oncancel = () => reject(new Error('No photo chosen.'));
+    input.click();
+  });
+
+async function withRetry<T>(task: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await task();
+    } catch (error) {
+      if (i >= attempts) throw error;
+      await new Promise((r) => setTimeout(r, i * 700));
+    }
+  }
+}
+
+type OsrmRoute = { km: number; min: number; coords: [number, number][] };
+
+async function osrmFetch(points: [number, number][]): Promise<OsrmRoute[]> {
+  const path = points.map(([lat, lng]) => `${lng},${lat}`).join(';');
+  const base = API_CONFIG.osrmUrl.replace(/\/+$/, '');
+  const res = await fetch(`${base}/route/v1/driving/${path}?alternatives=true&overview=full&geometries=geojson`, {
+    signal: AbortSignal.timeout(8000),
+  });
+  const data: {
+    code?: string;
+    message?: string;
+    routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[];
+  } = await res.json().catch(() => ({}));
+  if (!res.ok || (data.code && data.code !== 'Ok')) {
+    throw new Error(data.message || data.code || `Routing server returned ${res.status}`);
+  }
+  return (data.routes ?? []).map((r) => ({
+    km: Math.round(r.distance / 100) / 10,
+    min: Math.round(r.duration / 60),
+    coords: r.geometry.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]),
+  }));
+}
+
+// Two routes are "the same road" when most of one's vertices lie within ~120 m of the other.
+function sharedFraction(a: [number, number][], b: [number, number][]): number {
+  const step = Math.max(1, Math.floor(a.length / 40));
+  let near = 0;
+  let total = 0;
+  for (let i = 0; i < a.length; i += step) {
+    total++;
+    if (pointToPolylineDistanceKm(a[i][0], a[i][1], b) <= 0.12) near++;
+  }
+  return total ? near / total : 1;
+}
+
+/**
+ * Real road routes from OSRM. The public server often returns a single route, so when that happens we
+ * ask for routes through a via-point offset to each side of the straight line and keep any that follow
+ * genuinely different roads. Every returned route is a real OSRM road route.
+ */
+async function osrmRoutes(a: [number, number], b: [number, number]): Promise<(OsrmRoute & { detour?: boolean })[]> {
+  const found: (OsrmRoute & { detour?: boolean })[] = await osrmFetch([a, b]);
+  if (!found.length) return found;
+  if (found.length < 3) {
+    const [lat1, lng1] = a;
+    const [lat2, lng2] = b;
+    const mid: [number, number] = [(lat1 + lat2) / 2, (lng1 + lng2) / 2];
+    const dLat = lat2 - lat1;
+    const dLng = lng2 - lng1;
+    const offsets = [0.22, -0.22].map((f): [number, number] => [mid[0] - dLng * f, mid[1] + dLat * f]);
+    const baseline = found[0];
+    for (const via of offsets) {
+      if (found.length >= 3) break;
+      try {
+        const [candidate] = await osrmFetch([a, via, b]);
+        if (!candidate || candidate.km > baseline.km * 1.8) continue;
+        if (found.every((r) => sharedFraction(candidate.coords, r.coords) < 0.7)) found.push({ ...candidate, detour: true });
+      } catch {
+        // a failed detour is not fatal; keep what we have
+      }
+    }
+  }
+  return found;
+}
 
 const STORAGE_KEYS = {
   reports: 'civiclens360_reports_v1',
@@ -136,7 +289,7 @@ const SEVERITY_PENALTY_MINUTES: Record<HazardSeverity, number> = {
 };
 
 function evaluateRouteCandidate(
-  id: 'route-a' | 'route-b',
+  id: string,
   label: string,
   corridorName: string,
   color: string,
@@ -209,9 +362,11 @@ export async function getReports(filters?: {
     if (filters?.category && filters.category !== 'All') params.set('category', filters.category);
     if (filters?.severity && filters.severity !== 'All') params.set('severity', filters.severity);
     if (filters?.status && filters.status !== 'All') params.set('status', filters.status);
-    const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.reports}?${params}`);
+    const res = await api(`${API_CONFIG.endpoints.reports}?${params}`);
     if (!res.ok) throw new Error('Failed to fetch hazard reports from backend.');
-    return res.json();
+    const list: HazardReport[] = await res.json();
+    const q = filters?.search?.trim().toLowerCase();
+    return q ? list.filter((r) => `${r.id} ${r.locationName} ${r.description} ${r.category}`.toLowerCase().includes(q)) : list;
   }
 
   const all = readReportsFromStorage();
@@ -264,12 +419,17 @@ export async function createReport(payload: {
   aiSuggestion?: DetectorSuggestion | null;
 }): Promise<HazardReport> {
   if (!API_CONFIG.useMockService) {
-    const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.reports}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error('Failed to submit hazard report.');
+    const imageUrl = payload.imageUrl.startsWith('data:')
+      ? payload.imageUrl
+      : await toDataUrl(await (await fetch(payload.imageUrl)).blob());
+    await ensureUser();
+    const res = await api(API_CONFIG.endpoints.reports, { method: 'POST', body: JSON.stringify({ ...payload, imageUrl }) });
+    if (res.status === 401) {
+      token = '';
+      sessionStorage.removeItem('nn_token');
+      throw new Error('Your session expired. Submit again to sign in.');
+    }
+    if (!res.ok) throw new Error(await errorDetail(res, 'Failed to submit hazard report.'));
     return res.json();
   }
 
@@ -291,7 +451,7 @@ export async function createReport(payload: {
     id: newId,
     category: payload.category,
     severity: suggestedSeverity,
-    status: 'Pending Review',
+    status: 'Pending',
     source: 'Citizen Report',
     description: payload.description.trim(),
     locationName: payload.locationName.trim(),
@@ -308,7 +468,7 @@ export async function createReport(payload: {
     isDemoData: true,
     statusHistory: [
       {
-        status: 'Pending Review',
+        status: 'Pending',
         timestamp: nowIso,
         actor: 'Citizen Submission',
         note: `Report logged with photo & coordinates (${payload.latitude.toFixed(4)}, ${payload.longitude.toFixed(4)}).`,
@@ -345,12 +505,22 @@ export async function updateReportStatus(
   severityOverride?: HazardSeverity
 ): Promise<HazardReport> {
   if (!API_CONFIG.useMockService) {
-    const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.updateReportStatus(id)}`, {
+    let verifyRepair = false;
+    if (newStatus === 'Resolved') {
+      const picking = pickImage();
+      const photo = await picking;
+      await ensureAdmin();
+      const up = await api(`/api/reports/${id}/evidence`, { method: 'POST', body: JSON.stringify({ imageUrl: await toDataUrl(await compressImage(photo)) }) });
+      if (!up.ok) throw new Error(await errorDetail(up, 'Repair photo upload failed.'));
+      verifyRepair = window.confirm('Have you checked this photo and confirmed the repair?');
+    } else {
+      await ensureAdmin();
+    }
+    const res = await api(API_CONFIG.endpoints.updateReportStatus(id), {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: newStatus, adminNotes, severity: severityOverride }),
+      body: JSON.stringify({ status: newStatus, adminNotes, severity: severityOverride, verifyRepair }),
     });
-    if (!res.ok) throw new Error('Failed to update report status.');
+    if (!res.ok) throw new Error(await errorDetail(res, 'Failed to update report status.'));
     return res.json();
   }
 
@@ -421,17 +591,7 @@ export async function recommendRoutes(input: {
   destinationCoords: [number, number];
   emergencyType: EmergencyType;
 }): Promise<RouteRecommendationResult> {
-  if (!API_CONFIG.useMockService) {
-    const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.routesRecommend}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    if (!res.ok) throw new Error('Route recommendation endpoint failed.');
-    return res.json();
-  }
-
-  const reports = readReportsFromStorage();
+  const reports = API_CONFIG.useMockService ? readReportsFromStorage() : await getReports();
   const verifiedHazards = reports.filter((r) => ACTIVE_ROUTE_HAZARD_STATUSES.includes(r.status));
 
   let preset: PresetCorridor | undefined = PRESET_CORRIDORS.find((c) => c.id === input.presetId);
@@ -473,63 +633,37 @@ export async function recommendRoutes(input: {
     };
   }
 
-  const routeA = evaluateRouteCandidate(
-    'route-a',
-    'Route A',
-    preset.routeAName,
-    '#3B82F6',
-    preset.routeABaseMinutes,
-    preset.routeADistanceKm,
-    preset.routeACoords,
-    verifiedHazards,
-    input.emergencyType
-  );
-
-  const routeB = evaluateRouteCandidate(
-    'route-b',
-    'Route B',
-    preset.routeBName,
-    '#14B8A6',
-    preset.routeBBaseMinutes,
-    preset.routeBDistanceKm,
-    preset.routeBCoords,
-    verifiedHazards,
-    input.emergencyType
-  );
-
-  // Recommend route with lower risk score; break ties by faster estimated time
-  let recommended: RouteCandidate;
-  let other: RouteCandidate;
-  if (routeB.riskScore < routeA.riskScore) {
-    routeB.isRecommended = true;
-    recommended = routeB;
-    other = routeA;
-  } else if (routeA.riskScore < routeB.riskScore) {
-    routeA.isRecommended = true;
-    recommended = routeA;
-    other = routeB;
-  } else if (routeA.estimatedTimeMinutes <= routeB.estimatedTimeMinutes) {
-    routeA.isRecommended = true;
-    recommended = routeA;
-    other = routeB;
-  } else {
-    routeB.isRecommended = true;
-    recommended = routeB;
-    other = routeA;
+  let candidates: { name: string; coords: [number, number][]; km: number; min: number }[];
+  let simulated = false;
+  let routingError = '';
+  try {
+    const live = await withRetry(() => osrmRoutes(preset!.originCoords, preset!.destinationCoords));
+    const unique = live.filter((r, i) => live.findIndex((o) => sharedFraction(o.coords, r.coords) > 0.95 && sharedFraction(r.coords, o.coords) > 0.95) === i);
+    if (!unique.length) throw new Error('No road route found between these points');
+    candidates = unique.map((r, i) => ({ ...r, name: r.detour ? `Alternative road route ${i + 1} (OSRM detour)` : `Road route ${i + 1} (OSRM)` }));
+  } catch (error) {
+    simulated = true;
+    routingError = error instanceof Error ? error.message : 'Unknown routing error';
+    candidates = [
+      { name: preset.routeAName, coords: preset.routeACoords, km: preset.routeADistanceKm, min: preset.routeABaseMinutes },
+      { name: preset.routeBName, coords: preset.routeBCoords, km: preset.routeBDistanceKm, min: preset.routeBBaseMinutes },
+    ];
   }
 
-  const timeDiff = recommended.estimatedTimeMinutes - other.estimatedTimeMinutes;
-  let explanation = '';
-  if (recommended.verifiedHazardsOnRoute.length < other.verifiedHazardsOnRoute.length) {
-    explanation =
-      timeDiff > 0
-        ? `Recommended alternative (${recommended.label}): This route has fewer known verified hazards (${recommended.verifiedHazardsOnRoute.length} vs ${other.verifiedHazardsOnRoute.length}), although estimated travel time is slightly longer (+${timeDiff} min).`
-        : `Recommended route (${recommended.label}): Avoids ${other.verifiedHazardsOnRoute.length} known verified hazard(s) on ${other.label} while maintaining a competitive travel time.`;
-  } else if (recommended.riskScore < other.riskScore) {
-    explanation = `Recommended route (${recommended.label}): Lower simulated hazard severity penalty (${recommended.riskScore} vs ${other.riskScore} risk index) for ${input.emergencyType.toLowerCase()}.`;
-  } else {
-    explanation = `Recommended route (${recommended.label}): Both corridors currently have comparable verified hazard exposure (${recommended.verifiedHazardsOnRoute.length} active report(s)); ${recommended.label} has the shorter estimated transit time.`;
-  }
+  const colors = ['#3B82F6', '#14B8A6', '#F59E0B'];
+  const routes = candidates.map((c, i) =>
+    evaluateRouteCandidate(`route-${i + 1}`, `Route ${String.fromCharCode(65 + i)}`, c.name, colors[i % colors.length], c.min, c.km, c.coords, verifiedHazards, input.emergencyType)
+  );
+  // Lowest hazard risk wins; ties go to the faster route
+  const best = [...routes].sort((a, b) => a.riskScore - b.riskScore || a.estimatedTimeMinutes - b.estimatedTimeMinutes)[0];
+  best.isRecommended = true;
+  const summary =
+    routes.length === 1
+      ? `Only one road route is available. It passes ${best.verifiedHazardsOnRoute.length} verified active hazard(s).`
+      : `${best.label} is recommended: lowest hazard risk (${best.riskScore}) of ${routes.length} routes, ${best.verifiedHazardsOnRoute.length} verified active hazard(s), about ${best.estimatedTimeMinutes} min.`;
+  const explanation = simulated
+    ? `SIMULATED ROUTES: live road routing failed (${routingError}). These are not real roads. ${summary}`
+    : summary;
 
   const query: RoutePlannerQuery = {
     originName: preset.originName,
@@ -548,8 +682,9 @@ export async function recommendRoutes(input: {
 
   return {
     query,
-    routes: [routeA, routeB],
-    explanation,
+    routes,
+    simulated,
+    explanation: simulated ? `SIMULATED ROUTES (road routing unavailable). ${explanation}` : explanation,
     dataFreshness: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     activeVerifiedHazardCount: verifiedHazards.length,
   };
@@ -559,14 +694,7 @@ export async function recommendRoutes(input: {
  * POST /api/emergencies
  */
 export async function logEmergencyRouteQuery(query: RoutePlannerQuery): Promise<void> {
-  if (!API_CONFIG.useMockService) {
-    await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.emergencies}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(query),
-    });
-    return;
-  }
+  if (!API_CONFIG.useMockService) return; // route queries are not stored server-side
   const activity = readActivityFromStorage();
   saveActivityToStorage([
     {
@@ -588,15 +716,21 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   if (!API_CONFIG.useMockService) {
     const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.dashboardSummary}`);
     if (!res.ok) throw new Error('Failed to load dashboard summary.');
+    if (token) {
+      const log = await api('/api/activity');
+      if (log.ok) activityCache = await log.json();
+    }
     return res.json();
   }
 
   const reports = readReportsFromStorage();
   const categoryBreakdown: Record<HazardCategory, number> = {
     Pothole: 0,
+    'Broken Streetlight': 0,
+    'Broken Traffic Signal': 0,
     Waterlogging: 0,
     'Road damage': 0,
-    Construction: 0,
+    'Road obstruction': 0,
     Other: 0,
   };
   const severityBreakdown: Record<HazardSeverity, number> = {
@@ -622,7 +756,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     if (r.status === 'Verified' || r.status === 'Assigned' || r.status === 'In Progress') {
       verifiedReports++;
     }
-    if (r.status === 'Pending Review') pendingReports++;
+    if (r.status === 'Pending') pendingReports++;
     if (r.status === 'Resolved') resolvedReports++;
     if (r.status === 'Rejected') rejectedReports++;
     if (r.status === 'In Progress' || r.status === 'Assigned') inProgressReports++;
@@ -646,17 +780,15 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
 
-  // Weekly trend with live reflection of today's total submissions
-  const extraToday = Math.max(0, reports.length - INITIAL_DEMO_HAZARDS.length);
-  const weeklyTrend = [
-    { day: 'Mon', submitted: 4, verified: 3 },
-    { day: 'Tue', submitted: 6, verified: 5 },
-    { day: 'Wed', submitted: 5, verified: 4 },
-    { day: 'Thu', submitted: 8, verified: 6 },
-    { day: 'Fri', submitted: 7, verified: 5 },
-    { day: 'Sat', submitted: 9, verified: 6 },
-    { day: 'Sun', submitted: 5 + extraToday, verified: Math.min(verifiedReports, 4 + extraToday) },
-  ];
+  const weeklyTrend = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(Date.now() - (6 - i) * 86_400_000);
+    const on = (iso: string) => new Date(iso).toDateString() === day.toDateString();
+    return {
+      day: day.toLocaleDateString('en', { weekday: 'short' }),
+      submitted: reports.filter((r) => on(r.reportedAt)).length,
+      verified: reports.filter((r) => r.statusHistory.some((h) => h.status === 'Verified' && on(h.timestamp))).length,
+    };
+  });
 
   return {
     totalReports: reports.length,
@@ -666,7 +798,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     rejectedReports,
     inProgressReports,
     highRiskLocations,
-    monitoredCorridors: 14,
+    monitoredCorridors: new Set(reports.map((r) => r.locationName)).size,
     categoryBreakdown,
     severityBreakdown,
     weeklyTrend,
@@ -675,7 +807,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 }
 
 export function getAdminActivity(): AdminActivityEntry[] {
-  return readActivityFromStorage();
+  return API_CONFIG.useMockService ? readActivityFromStorage() : activityCache;
 }
 
 export function getLastRouteQuery(): (RoutePlannerQuery & { presetId?: string }) | null {
