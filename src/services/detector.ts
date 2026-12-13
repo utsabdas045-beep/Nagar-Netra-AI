@@ -30,7 +30,18 @@ export interface DetectorResponse {
   suggestion: DetectorSuggestion | null;
 }
 
-const DETECTOR_URL = (import.meta.env.VITE_DETECTOR_URL || 'http://localhost:8001').replace(/\/$/, '');
+const configuredDetectorUrl = String(import.meta.env.VITE_DETECTOR_URL ?? '').trim();
+const DETECTOR_URL = (() => {
+  if (!configuredDetectorUrl) return '';
+  try {
+    const url = new URL(configuredDetectorUrl);
+    if (!['http:', 'https:'].includes(url.protocol)) return '';
+    if (import.meta.env.PROD && (url.hostname.includes('local') || url.hostname.includes('[') || url.hostname.split('.')[0] === '127')) return '';
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+})();
 
 export function detectorCategoryLabel(category: DetectorCategory): string {
   const labels: Record<DetectorCategory, string> = {
@@ -57,12 +68,16 @@ export const DETECTOR_TO_REPORT = {
 } as const;
 
 export async function detectHazards(file: Blob, filename = 'report.jpg'): Promise<DetectorResponse> {
+  if (!DETECTOR_URL) {
+    throw new Error('AI detector is not configured. Submit the report for human review.');
+  }
   const form = new FormData();
   form.append('file', file, filename);
 
   const response = await fetch(`${DETECTOR_URL}/detect`, {
     method: 'POST',
     body: form,
+    signal: AbortSignal.timeout(12000),
   });
   const body: unknown = await response.json().catch(() => null);
 
@@ -97,6 +112,13 @@ export interface DetectorHealth {
 
 /** Cheap check so the UI can say up front whether AI suggestions will work. */
 export async function getDetectorHealth(): Promise<DetectorHealth> {
+  if (!DETECTOR_URL) {
+    return {
+      status: 'offline',
+      detail: 'AI detector is not configured for this deployment.',
+      classes: [],
+    };
+  }
   try {
     const res = await fetch(`${DETECTOR_URL}/health`, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

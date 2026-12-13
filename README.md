@@ -45,6 +45,23 @@ Live mode requests OSRM alternatives; if the server returns fewer than 3, it als
 ## Demo vs live
 Live (default): data comes from the backend. Demo (`VITE_DEMO_MODE=true`): seeded sample records in the browser, labelled "Demo Data", not shared between devices.
 
+## Netlify deployment
+This repository includes `netlify.toml` for a frontend-only demo deployment:
+
+```text
+Build command: npm run build
+Publish directory: dist
+NODE_VERSION: 22
+VITE_DEMO_MODE: true
+VITE_API_BASE_URL: (leave blank)
+VITE_DETECTOR_URL: (leave blank)
+VITE_OSRM_URL: https://router.project-osrm.org
+```
+
+Netlify's SPA redirect is configured in `netlify.toml`. Redeploy after changing environment variables.
+For a deployed backend, set `VITE_DEMO_MODE=false` and set `VITE_API_BASE_URL` to a public HTTPS API URL.
+Do not use localhost backend or detector URLs in Netlify builds.
+
 ## Tests
     cd backend && python test_api.py
     cd ml-service && python test_health.py   # stub model: tests service logic, not model accuracy

@@ -35,11 +35,22 @@ async function errorDetail(res: Response, fallback: string): Promise<string> {
   return `${fallback} (HTTP ${res.status})`;
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 10000
+): Promise<Response> {
+  return fetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${API_CONFIG.baseUrl}${path}`, {
+  return fetchWithTimeout(`${API_CONFIG.baseUrl}${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
-  });
+  }, 10000);
 }
 
 function askLogin(title = 'Administrator sign in', canRegister = false) {
@@ -394,7 +405,7 @@ export async function getReports(filters?: {
  */
 export async function getReportById(id: string): Promise<HazardReport | null> {
   if (!API_CONFIG.useMockService) {
-    const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.reportById(id)}`);
+    const res = await fetchWithTimeout(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.reportById(id)}`);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error('Failed to fetch report details.');
     return res.json();
@@ -421,7 +432,7 @@ export async function createReport(payload: {
   if (!API_CONFIG.useMockService) {
     const imageUrl = payload.imageUrl.startsWith('data:')
       ? payload.imageUrl
-      : await toDataUrl(await (await fetch(payload.imageUrl)).blob());
+      : await toDataUrl(await (await fetchWithTimeout(payload.imageUrl, {}, 10000)).blob());
     await ensureUser();
     const res = await api(API_CONFIG.endpoints.reports, { method: 'POST', body: JSON.stringify({ ...payload, imageUrl }) });
     if (res.status === 401) {
@@ -714,7 +725,7 @@ export async function logEmergencyRouteQuery(query: RoutePlannerQuery): Promise<
  */
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   if (!API_CONFIG.useMockService) {
-    const res = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.dashboardSummary}`);
+    const res = await fetchWithTimeout(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.dashboardSummary}`);
     if (!res.ok) throw new Error('Failed to load dashboard summary.');
     if (token) {
       const log = await api('/api/activity');
